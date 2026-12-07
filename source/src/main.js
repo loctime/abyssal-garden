@@ -603,8 +603,17 @@ function jellies(dt) {
   Q.writeBuffer(ibJelly, 0, JB);
 }
 
+// Frame pacing: 60 fps at most (a 144 Hz screen would otherwise burn the GPU for nothing), 30 behind the menu, almost
+// nothing in a hidden or unfocused window. A benchmark (dynT = -Infinity) runs uncapped.
+let nextT = 0;
 function frame(now) {
   requestAnimationFrame(frame);
+  if (dynT !== -Infinity) {
+    if (document.hidden) return;
+    const ivl = menu ? (document.hasFocus() ? 33.3 : 250) : 16.67;
+    if (now < nextT - 1) return;
+    nextT += ivl; if (nextT < now) nextT = now; if (nextT > now + ivl) nextT = now + ivl;
+  }
   const dtr = now - F[LAST]; F[LAST] = now;
   let dt = dtr / 1000; if (dt > 0.1) dt = 0.1;
   // Dynamic resolution for 60 fps: every second (0.4 s behind the menu) scale the load by k
