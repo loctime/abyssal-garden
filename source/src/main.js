@@ -104,6 +104,7 @@ const pLeafS = scenePipe(mLeaf, 'vs', 'fs', [ibLeaf], { strip: true, constants: 
 const pLeafF = scenePipe(mLeaf, 'vs', 'fs', [ibLeaf], { strip: true, constants: { ROWS: 3 } });
 const pFish = scenePipe(mAnim, 'vsFish', 'fsFish', [vbSolid, ibAnim]);
 const pManta = scenePipe(mAnim, 'vsManta', 'fsManta', [vbSolid, ibAnim]);
+const pJelly = scenePipe(mAnim, 'vsJelly', 'fsJelly', [vbSolid, ibAnim], { blend: { color: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' } } });
 const pSurf = scenePipe(mSurf, 'vs', 'fs', [], { strip: true }), pBack = scenePipe(mSurf, 'vsB', 'fsB', [], { strip: true });
 const pBub = scenePipe(mSpr, 'vsBub', 'fsBub', [ibBub], { strip: true, blend: { color: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' } } });
 const ADD = { color: { srcFactor: 'one', dstFactor: 'one' }, alpha: { srcFactor: 'one', dstFactor: 'one' } };
@@ -281,6 +282,7 @@ const meshes = [meshChunk(1, 3), meshChunk(7, 3), meshChunk(13, 3), meshChunk(22
   meshCoral(0), meshCoral(1), meshTubes()].map((m) => m.build());
 meshes.push(meshFluke(), meshShip().build(), meshManta().build(), meshFish().build(),
   meshChunk(3).build(), meshChunk(11).build(), meshChunk(29).build(), meshChunk(5, 3).build(), meshChunk(17, 3).build(), meshChunk(41, 3).build(), meshChunk(9, 1).build(), meshCoral(0, 1).build(), meshCoral(1, 1).build(), meshChunk(5, 2, 1).build(), meshChunk(17, 2, 1).build(), meshChunk(41, 2, 1).build());
+const JELLY = meshes.length; meshes.push(meshJelly().build());
 let nV = 0, nI = 0;
 for (const m of meshes) { m.v0 = nV; m.i0 = nI; nV += m.nv; nI += m.ib.length; }
 const allV = new Uint8Array(nV * 16), allI = new Uint32Array(nI);
@@ -472,6 +474,7 @@ function render() {
   }
   r.setPipeline(pManta); r.setVertexBuffer(1, ibManta); r.drawIndexed(MANTA.ib.length, nManta, MANTA.i0, MANTA.v0, 0);
   r.setPipeline(pFish); r.setVertexBuffer(1, ibFish); r.drawIndexed(FISH.ib.length, nFish, FISH.i0, FISH.v0, 0);
+  r.setPipeline(pJelly); r.setVertexBuffer(1, ibJelly); r.drawIndexed(meshes[JELLY].ib.length, NJ, meshes[JELLY].i0, meshes[JELLY].v0, 0);
   // kelp and plants: 9-row blades up close, 5 rows mid-range, a decimated set far away
   r.setPipeline(pLeaf); r.setVertexBuffer(0, ibBig); drawCells(r, Wd.big.start, Wd.big.lo, Wd.big.hi, 5, false, 18, 0, 24);
   r.setPipeline(pLeaf5); drawCells(r, Wd.big.start, Wd.big.lo, Wd.big.hi, 5, false, 10, 24, 58);
@@ -503,12 +506,13 @@ function render() {
 // each axis for the gradient
 const CE = new Float64Array([0, 0, 0, .375, 0, 0, -.375, 0, 0, 0, .375, 0, 0, -.375, 0, 0, 0, .375, 0, 0, -.375]), CS = new Float64Array(7);
 const cv = (x, y, z) => { const b = CI[(x >> 2) + CN * ((y >> 2) + NY / 4 * (z >> 2))]; return b > 1 ? CG[b * 64 - 128 + (x & 3) + 4 * (y & 3) + 16 * (z & 3)] : b * 254 - 127; };
-function sd(j) {
-  const x = (F[CX] + CE[j * 3] - OX) / VS - CO, y = (F[CY] + CE[j * 3 + 1] - OY) / VS, z = (F[CZ] + CE[j * 3 + 2] - OZ) / VS - CO;
+function sdAt(wx, wy, wz) {
+  const x = (wx - OX) / VS - CO, y = (wy - OY) / VS, z = (wz - OZ) / VS - CO;
   const ix = x | 0, iy = y | 0, iz = z | 0, u = x - ix, v = y - iy, a = cv(ix, iy, iz), b = cv(ix, iy + 1, iz), c = cv(ix, iy, iz + 1), d = cv(ix, iy + 1, iz + 1);
   const p = a + (cv(ix + 1, iy, iz) - a) * u, q = b + (cv(ix + 1, iy + 1, iz) - b) * u, r = c + (cv(ix + 1, iy, iz + 1) - c) * u, s = d + (cv(ix + 1, iy + 1, iz + 1) - d) * u;
-  const e = p + (q - p) * v; CS[j] = (e + (r + (s - r) * v - e) * (z - iz)) / 127;
+  const e = p + (q - p) * v; return (e + (r + (s - r) * v - e) * (z - iz)) / 127;
 }
+function sd(j) { CS[j] = sdAt(F[CX] + CE[j * 3], F[CY] + CE[j * 3 + 1], F[CZ] + CE[j * 3 + 2]); }
 // Moves the camera by F[MX..MZ] in steps shorter than its radius CR (so it can't pass through thin rock), pushing it
 // back out after each step and dropping velocity into the rock, so it slides along.
 const CR = 0.5;
@@ -526,6 +530,63 @@ function collide() {
       if (vn > 0) { F[VX] -= gx * vn; F[VY] -= gy * vn; F[VZ] -= gz * vn; }
     }
   }
+}
+
+// ---------------------------------------------------------------- venomous jellyfish
+// Slow drifters that wake when you come close, then follow you, and lose you easily: rock in the way, distance, or
+// being too fast. Their tentacles poison: slower swimming, a green haze and a wobbling view for a while.
+const NJ = 14, JB = new Float32Array(NJ * 8), ibJelly = device.createBuffer({ size: NJ * 32, usage: BU.VERTEX | BU.COPY_DST });
+const JELLY_SEE = 15, JELLY_LOSE = 26, JELLY_SPEED = 2.3, POISON_MAX = 14;
+const JL = [], vHaze = $('v');
+let poison = 0;
+const jrand = (a, b) => a + Math.random() * (b - a);
+function jellyInit() {
+  for (let n = 0, tries = 0; n < NJ && tries < 4000; tries++) {
+    const a = jrand(0, TAU), rd = jrand(16, 135), x = rd * cos(a), z = rd * sin(a), y = jrand(-40, -7);
+    if (hypot(x - F[CX], z - F[CZ]) < 20 || sdAt(x, y, z) > -5) continue;
+    JL.push({ x, y, z, vx: 0, vy: 0, vz: 0, dx: cos(a + 2), dz: sin(a + 2), wt: jrand(2, 6), st: 0, lost: 0, blind: 0, hit: 0, sz: jrand(0.9, 1.5), ph: jrand(0, 6.3), rate: jrand(2, 2.6), hue: Math.random(), al: 0 });
+    n++;
+  }
+}
+function jellySee(j) { // clear water between the jellyfish and the camera?
+  for (let k = 1; k < 5; k++) { const f = k / 5; if (sdAt(j.x + (F[CX] - j.x) * f, j.y + (F[CY] - j.y) * f, j.z + (F[CZ] - j.z) * f) > -0.3) return false; }
+  return true;
+}
+function jellies(dt) {
+  const t = F[TIME], pspd = hypot(F[VX], F[VY], F[VZ]);
+  for (const j of JL) {
+    const dx = F[CX] - j.x, dy = F[CY] - j.y, dz = F[CZ] - j.z, d = hypot(dx, dy, dz);
+    j.hit -= dt; j.lost -= dt;
+    if (j.st === 0) {
+      if (d < JELLY_SEE && j.lost <= 0 && jellySee(j)) { j.st = 1; j.blind = 0; }
+    } else {
+      j.blind = jellySee(j) ? 0 : j.blind + dt;
+      // lost: too far, behind rock for 2.5 s, or you outrun it
+      if (d > JELLY_LOSE || j.blind > 2.5 || (pspd > 15 && d > 11)) { j.st = 0; j.lost = 6; }
+    }
+    j.al += ((j.st ? 1 : 0) - j.al) * (1 - exp(-dt * 2));
+    const pu = sin(t * j.rate + j.ph), thrust = 0.3 + 0.7 * (pu > 0 ? pu : 0);
+    let tx, ty, tz, sp;
+    if (j.st) { tx = dx / d; ty = (dy + 0.6 * j.sz) / d; tz = dz / d; sp = JELLY_SPEED * thrust; }
+    else {
+      j.wt -= dt; if (j.wt < 0) { const a = jrand(0, TAU); j.dx = cos(a); j.dz = sin(a); j.wt = jrand(4, 9); }
+      tx = j.dx; tz = j.dz; ty = j.y > -10 ? -0.5 : j.y < -38 ? 0.5 : Math.sin(t * 0.2 + j.ph) * 0.15; sp = 0.8 * thrust;
+    }
+    if (j.hit > 0) { sp = 0; } // after stinging: drifts back for a moment
+    const k = 1 - exp(-dt * 1.5);
+    j.vx += (tx * sp - j.vx) * k; j.vy += (ty * sp - j.vy) * k; j.vz += (tz * sp - j.vz) * k;
+    if (j.hit > 1.5) { j.vx -= dx / d * dt * 2; j.vy -= dy / d * dt * 2; j.vz -= dz / d * dt * 2; }
+    const nx = j.x + j.vx * dt, ny = j.y + j.vy * dt, nz = j.z + j.vz * dt, rad = hypot(nx, nz);
+    if (sdAt(nx, ny, nz) > -1.6 || rad > 148 || ny < -50 || ny > -3) { j.vx = -j.vx * 0.5; j.vy = -j.vy * 0.5; j.vz = -j.vz * 0.5; const a = jrand(0, TAU); j.dx = cos(a); j.dz = sin(a); }
+    else { j.x = nx; j.y = ny; j.z = nz; }
+    // sting: the bell or the tentacles hanging below it touch the camera
+    if (j.hit <= 0 && hypot(dx, dz) < j.sz * 1 + 0.4 && dy < j.sz * 0.9 && dy > -j.sz * 2.6) { poison = min(POISON_MAX, poison + 6); j.hit = 3; }
+  }
+  poison = max(0, poison - dt);
+  const p = poison > 0 ? min(1, poison / 3) : 0;
+  vHaze.style.opacity = p;
+  for (let i = 0; i < JL.length; i++) { const j = JL[i]; JB.set([j.x, j.y, j.z, j.sz, j.ph, j.rate, j.hue, j.al], i * 8); }
+  Q.writeBuffer(ibJelly, 0, JB);
 }
 
 function frame(now) {
@@ -562,8 +623,8 @@ function frame(now) {
     const kq = 1 - exp(-dt * 30); lkx += mdx * 0.0022; lky += mdy * 0.0022; mdx = 0; mdy = 0;
     const ax = lkx * kq, ay = lky * kq; lkx -= ax; lky -= ay; l2x += ax; l2y += ay;
     const dyw = l2x * kq, dpt = l2y * kq; l2x -= dyw; l2y -= dpt;
-    const yaw = F[YAW] + dyw; let pitch = F[PIT] - dpt; pitch = pitch < -1.55 ? -1.55 : pitch > 1.55 ? 1.55 : pitch;
-    const sp = ks || tN > 1 ? 26 : 7, k = 1 - exp(-dt * 4.5), mf = tId >= 0 ? 0.7 : kf - kb, mr = kr - kl, mu = ku - kd, cp = cos(pitch), sy = sin(yaw), cw = cos(yaw);
+    const pz = poison > 0 ? min(1, poison / 3) : 0, yaw = F[YAW] + dyw + pz * sin(F[TIME] * 2.3) * 0.0025; let pitch = F[PIT] - dpt + pz * cos(F[TIME] * 1.7) * 0.0018; pitch = pitch < -1.55 ? -1.55 : pitch > 1.55 ? 1.55 : pitch;
+    const sp = (ks || tN > 1 ? 26 : 7) * (1 - 0.45 * pz), k = 1 - exp(-dt * 4.5), mf = tId >= 0 ? 0.7 : kf - kb, mr = kr - kl, mu = ku - kd, cp = cos(pitch), sy = sin(yaw), cw = cos(yaw);
     const vx = F[VX] + ((sy * cp * mf + cw * mr) * sp - F[VX]) * k, vy = F[VY] + ((sin(pitch) * mf + mu) * sp - F[VY]) * k, vz = F[VZ] + ((-cw * cp * mf + sy * mr) * sp - F[VZ]) * k;
     let x = F[CX] + vx * dt, y = F[CY] + vy * dt, z = F[CZ] + vz * dt;
     const rad = sqrt(x * x + z * z); if (rad > 150) { x *= 150 / rad; z *= 150 / rad; }
@@ -571,6 +632,7 @@ function frame(now) {
     F[YAW] = yaw; F[PIT] = pitch; F[VX] = vx; F[VY] = vy; F[VZ] = vz; F[MX] = x - F[CX]; F[MY] = y - F[CY]; F[MZ] = z - F[CZ];
     collide();
   }
+  if (!menu) jellies(dt);
   render();
   if (hud) {
     hN++; if (dtr > hMax) hMax = dtr; if (dtr < hMin) hMin = dtr; if (dtr > hPer * 1.5) { hLate++; hTot++; }
@@ -636,6 +698,7 @@ document.addEventListener('pointerlockchange', () => ui(!document.pointerLockEle
 
 // draw the first frame and wait for the GPU to finish it (pipelines get compiled on first use) before the reveal
 lookAt(...POSES[0]);
+jellyInit();
 await say('Letting the light in…', 1, 400);
 render(); await Q.onSubmittedWorkDone();
 setTimeout(keep, 15e3, 'abyssalLoad', ''); // the load counts as survived after 15 s of frames

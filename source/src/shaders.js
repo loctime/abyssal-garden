@@ -576,6 +576,46 @@ struct VO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n
   c += alb * sky * ca * .45 * (1. - top) + sky * pow(1. - ndv, 3.) * .35;
   return fin(fog(c, i.wp, z));
 }
+struct JO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n: vec3f, @location(2) op: vec3f, @location(3) k: f32, @location(4) pu: f32, @location(5) @interpolate(flat) h: f32, @location(6) @interpolate(flat) al: f32 };
+// jellyfish: a = (position, size), b = (phase, pulse rate, hue, alert)
+@vertex fn vsJelly(i: VI) -> JO {
+  var o: JO;
+  let t = g.cam.w; let sz = i.a.w; let pu = sin(t * i.b.y + i.b.x);
+  let aux = i.n.w; var l = i.p;
+  l.x *= 1. - .16 * pu; l.z *= 1. - .16 * pu;
+  if (aux < 0.) { l.y *= 1. + .25 * pu; }
+  else {
+    let q = aux * aux;
+    l.x += sin(t * 1.7 - aux * 5. + i.b.x + l.z * 3.) * .17 * q;
+    l.z += cos(t * 1.3 - aux * 4. + i.b.x + l.x * 3.) * .17 * q;
+    l.y *= 1. - .1 * pu;
+  }
+  let w = i.a.xyz + l * sz;
+  o.cp = g.vp * vec4f(w, 1.); o.wp = w; o.n = i.n.xyz; o.op = i.p; o.k = aux; o.pu = pu; o.h = i.b.z; o.al = i.b.w;
+  return o;
+}
+@fragment fn fsJelly(i: JO) -> @location(0) vec4f {
+  let n = normalize(i.n); let V = normalize(g.cam.xyz - i.wp);
+  let z = zone(i.wp); let vv = vol(i.wp);
+  let fr = pow(1. - abs(dot(n, V)), 2.2);
+  var base = mix(vec3f(.10, .75, 1.), vec3f(.85, .22, 1.), i.h);
+  base = mix(base, vec3f(1., .2, .45), i.al * .6);
+  let pl = .6 + .4 * i.pu * (1. + i.al);
+  var c: vec3f; var a: f32;
+  if (i.k < 0.) {
+    let ang = atan2(i.op.z, i.op.x);
+    let vein = .5 + .5 * sin(ang * 12. + i.op.y * 4.);
+    let rim = ss(.25, .0, i.op.y);
+    c = base * (.18 + 1.5 * fr + .5 * vein * (1. - i.op.y) + 1.1 * rim) * pl + amb(i.wp, n, vv.g, z) * base * .35;
+    a = .3 + .6 * fr + .25 * rim;
+  } else {
+    let bead = step(.82, fract(i.k * 14. - g.cam.w * .7));
+    c = base * (1.8 * (1. - i.k) + .35 + bead * 1.6) * pl;
+    a = .85 * (1. - .6 * i.k);
+  }
+  let f = fin(fog(c, i.wp, z));
+  return vec4f(f.rgb * a, a);
+}
 `;
 
 // ---------------------------------------------------------------- water surface seen from below

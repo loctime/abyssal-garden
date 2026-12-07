@@ -1,4 +1,6 @@
-# Abyssal Garden
+# Deep Ocean
+
+> Fork of [Abyssal Garden](https://github.com/Noniv/abyssal-garden) by Noniv (MIT). Adds venomous jellyfish that hunt you. Everything below describes the original base unless noted.
 
 **A dreamy underwater world you can swim through, right in your browser.**
 

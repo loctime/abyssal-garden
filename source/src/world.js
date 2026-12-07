@@ -555,3 +555,29 @@ function meshFish() {
   m.tri(a, b, c); m.tri(a, c, d);
   return m;
 }
+
+// jellyfish: bell over the rim at y = 0 (aux = -1), tentacles and oral arms hanging down (aux = 0..1 along their length)
+function meshJelly() {
+  const m = new Mesh(), NS = 24, NR = 9, rings = [];
+  for (let j = 0; j <= NR; j++) {
+    const f = j / NR, ph = f * PI / 2, ring = [];
+    for (let s = 0; s < NS; s++) {
+      const a = s / NS * TAU, lob = 0.5 + 0.5 * cos(8 * a), r = cos(ph) * (1 + 0.07 * cos(8 * a) * pow(1 - f, 2));
+      ring.push(m.v(r * cos(a), 0.78 * sin(ph) - 0.09 * lob * pow(1 - f, 3), r * sin(a), -1));
+    }
+    rings.push(ring);
+  }
+  for (let j = 0; j < NR; j++) for (let s = 0; s < NS; s++) { const s2 = (s + 1) % NS; m.quad(rings[j][s], rings[j][s2], rings[j + 1][s2], rings[j + 1][s]); }
+  const N = 6;
+  for (let t = 0; t < 12; t++) { // thin tentacles from the rim
+    const a = t / 12 * TAU + 0.2, pts = [];
+    for (let i = 0; i <= N; i++) pts.push([0.88 * cos(a) + 0.05 * sin(i * 1.3 + a * 3), -i * 0.46 * (0.8 + 0.3 * ((t * 7) % 5) / 4), 0.88 * sin(a) + 0.05 * cos(i * 1.1 + a * 2)]);
+    m.tube(pts, (k) => 0.024 * (1 - 0.65 * k / N), 4, true, (k) => k / N);
+  }
+  for (let t = 0; t < 4; t++) { // oral arms: thicker, shorter
+    const a = t / 4 * TAU + 0.7, pts = [];
+    for (let i = 0; i <= 5; i++) pts.push([0.22 * cos(a) * (1 + i * 0.1), -0.05 - i * 0.28, 0.22 * sin(a) * (1 + i * 0.1)]);
+    m.tube(pts, (k) => 0.07 * (1 - 0.7 * k / 5), 5, true, (k) => k / 5);
+  }
+  return m;
+}
