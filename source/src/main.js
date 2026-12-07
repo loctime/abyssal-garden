@@ -540,20 +540,23 @@ const JELLY_SEE = 15, JELLY_LOSE = 26, JELLY_SPEED = 2.3, POISON_MAX = 14;
 const JL = [], vHaze = $('v');
 let poison = 0;
 const jrand = (a, b) => a + Math.random() * (b - a);
+// sdAt only measures up to 1 m from the rock: -1 means open water. openAt also needs the surroundings clear.
+const JOPEN = -0.99;
+const openAt = (x, y, z) => sdAt(x, y, z) <= JOPEN && sdAt(x + 3, y, z) <= JOPEN && sdAt(x - 3, y, z) <= JOPEN && sdAt(x, y, z + 3) <= JOPEN && sdAt(x, y, z - 3) <= JOPEN && sdAt(x, y + 2, z) <= JOPEN && sdAt(x, y - 2, z) <= JOPEN;
 // viewpoint 6 always has a group of five in front of it (the first five jellyfish); pressing 6 puts them back there
 function jellyShowcase() {
   const [px, py, pz, tx, , tz] = POSES[5], dx = tx - px, dz = tz - pz, dl = hypot(dx, dz), fx = dx / dl, fz = dz / dl;
   for (let i = 0; i < 5 && i < JL.length; i++) {
-    const j = JL[i], d = 9 + i * 3.2, lat = [-2.5, 3, -4, 1, 4][i];
+    const j = JL[i], d = 7 + i * 2.6, lat = [-2.5, 3, -4, 1, 4][i];
     j.x = px + fx * d - fz * lat; j.z = pz + fz * d + fx * lat; j.y = py + 1.5 + i * 0.8;
-    for (let k = 0; k < 40 && sdAt(j.x, j.y, j.z) > -2.5; k++) j.y += 0.5;
-    j.vx = j.vy = j.vz = 0; j.st = 0; j.lost = 4; j.blind = 0; j.hit = 0; j.al = 0; j.sz = 1.1 + i * 0.12;
+    for (let k = 0; k < 40 && !openAt(j.x, j.y, j.z); k++) j.y += 0.5;
+    j.vx = j.vy = j.vz = 0; j.st = 0; j.lost = 4; j.blind = 0; j.hit = 0; j.al = 0; j.sz = 1.4 + i * 0.15;
   }
 }
 function jellyInit() {
   for (let n = 0, tries = 0; n < NJ && tries < 4000; tries++) {
     const a = jrand(0, TAU), rd = jrand(16, 135), x = rd * cos(a), z = rd * sin(a), y = jrand(-40, -7);
-    if (hypot(x - F[CX], z - F[CZ]) < 20 || sdAt(x, y, z) > -5) continue;
+    if (hypot(x - F[CX], z - F[CZ]) < 20 || !openAt(x, y, z)) continue;
     JL.push({ x, y, z, vx: 0, vy: 0, vz: 0, dx: cos(a + 2), dz: sin(a + 2), wt: jrand(2, 6), st: 0, lost: 0, blind: 0, hit: 0, sz: jrand(0.9, 1.5), ph: jrand(0, 6.3), rate: jrand(2, 2.6), hue: Math.random(), al: 0 });
     n++;
   }
@@ -588,7 +591,7 @@ function jellies(dt) {
     j.vx += (tx * sp - j.vx) * k; j.vy += (ty * sp - j.vy) * k; j.vz += (tz * sp - j.vz) * k;
     if (j.hit > 1.5) { j.vx -= dx / d * dt * 2; j.vy -= dy / d * dt * 2; j.vz -= dz / d * dt * 2; }
     const nx = j.x + j.vx * dt, ny = j.y + j.vy * dt, nz = j.z + j.vz * dt, rad = hypot(nx, nz);
-    if (sdAt(nx, ny, nz) > -1.6 || rad > 148 || ny < -50 || ny > -3) { j.vx = -j.vx * 0.5; j.vy = -j.vy * 0.5; j.vz = -j.vz * 0.5; const a = jrand(0, TAU); j.dx = cos(a); j.dz = sin(a); }
+    if (sdAt(nx, ny, nz) > -0.85 || rad > 148 || ny < -50 || ny > -3) { j.vx = -j.vx * 0.5; j.vy = -j.vy * 0.5; j.vz = -j.vz * 0.5; const a = jrand(0, TAU); j.dx = cos(a); j.dz = sin(a); }
     else { j.x = nx; j.y = ny; j.z = nz; }
     // sting: the bell or the tentacles hanging below it touch the camera
     if (j.hit <= 0 && hypot(dx, dz) < j.sz * 1 + 0.4 && dy < j.sz * 0.9 && dy > -j.sz * 2.6) { poison = min(POISON_MAX, poison + 6); j.hit = 3; }
