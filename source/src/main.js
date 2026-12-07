@@ -391,7 +391,7 @@ if (hasTS) {
 
 // ---------------------------------------------------------------- frame
 let hud = false;
-let kf = 0, kb = 0, kl = 0, kr = 0, ku = 0, kd = 0, ks = 0, mdx = 0, mdy = 0, lkx = 0, lky = 0, l2x = 0, l2y = 0, hN = 0, hMax = 0, hMin = 1e9, hPer = 1e9, hLate = 0, hTot = 0, tId = -1, tN = 0, tx0 = 0, ty0 = 0, tx = 0, ty = 0;
+let kf = 0, kb = 0, kl = 0, kr = 0, ku = 0, kd = 0, ksp = 0, kct = 0, ks = 0, mdx = 0, mdy = 0, lkx = 0, lky = 0, l2x = 0, l2y = 0, hN = 0, hMax = 0, hMin = 1e9, hPer = 1e9, hLate = 0, hTot = 0, tId = -1, tN = 0, tx0 = 0, ty0 = 0, tx = 0, ty = 0;
 const TANH = 0.6, NEAR = 0.1, EXPO = 0.62, RAYS = 0.54;
 const submitList = [null];
 const rowOrd = new Uint8Array(CELLS);
@@ -534,8 +534,8 @@ function collide() {
 
 // ---------------------------------------------------------------- venomous jellyfish
 // Slow drifters that wake when you come close, then follow you, and lose you easily: rock in the way, distance, or
-// being too fast. Their tentacles poison: slower swimming, a green haze and a wobbling view for a while.
-const NJ = 14, JB = new Float32Array(NJ * 8), ibJelly = device.createBuffer({ size: NJ * 32, usage: BU.VERTEX | BU.COPY_DST });
+// being too fast. Their tentacles poison: for a few seconds the swim controls are reversed (and a green haze shows it).
+const NJ = 70, JB = new Float32Array(NJ * 8), ibJelly = device.createBuffer({ size: NJ * 32, usage: BU.VERTEX | BU.COPY_DST });
 const JELLY_SEE = 15, JELLY_LOSE = 26, JELLY_SPEED = 2.3, POISON_MAX = 14;
 const JL = [], vHaze = $('v');
 let poison = 0;
@@ -554,8 +554,8 @@ function jellyShowcase() {
   }
 }
 function jellyInit() {
-  for (let n = 0, tries = 0; n < NJ && tries < 4000; tries++) {
-    const a = jrand(0, TAU), rd = jrand(16, 135), x = rd * cos(a), z = rd * sin(a), y = jrand(-40, -7);
+  for (let n = 0, tries = 0; n < NJ && tries < 30000; tries++) {
+    const a = jrand(0, TAU), rd = Math.sqrt(jrand(256, 19600)), x = rd * cos(a), z = rd * sin(a), y = jrand(-40, -7);
     if (hypot(x - F[CX], z - F[CZ]) < 20 || !openAt(x, y, z)) continue;
     JL.push({ x, y, z, vx: 0, vy: 0, vz: 0, dx: cos(a + 2), dz: sin(a + 2), wt: jrand(2, 6), st: 0, lost: 0, blind: 0, hit: 0, sz: jrand(0.9, 1.5), ph: jrand(0, 6.3), rate: jrand(2, 2.6), hue: Math.random(), al: 0 });
     n++;
@@ -637,8 +637,8 @@ function frame(now) {
     const kq = 1 - exp(-dt * 30); lkx += mdx * 0.0022; lky += mdy * 0.0022; mdx = 0; mdy = 0;
     const ax = lkx * kq, ay = lky * kq; lkx -= ax; lky -= ay; l2x += ax; l2y += ay;
     const dyw = l2x * kq, dpt = l2y * kq; l2x -= dyw; l2y -= dpt;
-    const pz = poison > 0 ? min(1, poison / 3) : 0, yaw = F[YAW] + dyw + pz * sin(F[TIME] * 2.3) * 0.0025; let pitch = F[PIT] - dpt + pz * cos(F[TIME] * 1.7) * 0.0018; pitch = pitch < -1.55 ? -1.55 : pitch > 1.55 ? 1.55 : pitch;
-    const sp = (ks || tN > 1 ? 26 : 7) * (1 - 0.45 * pz), k = 1 - exp(-dt * 4.5), mf = tId >= 0 ? 0.7 : kf - kb, mr = kr - kl, mu = ku - kd, cp = cos(pitch), sy = sin(yaw), cw = cos(yaw);
+    const yaw = F[YAW] + dyw; let pitch = F[PIT] - dpt; pitch = pitch < -1.55 ? -1.55 : pitch > 1.55 ? 1.55 : pitch;
+    const iv = poison > 0 ? -1 : 1, sp = ks || tN > 1 ? 26 : 7, k = 1 - exp(-dt * 4.5), mf = (tId >= 0 ? 0.7 : kf - kb) * iv, mr = (kr - kl) * iv, mu = (ku - kd + ksp - kct) * iv, cp = cos(pitch), sy = sin(yaw), cw = cos(yaw);
     const vx = F[VX] + ((sy * cp * mf + cw * mr) * sp - F[VX]) * k, vy = F[VY] + ((sin(pitch) * mf + mu) * sp - F[VY]) * k, vz = F[VZ] + ((-cw * cp * mf + sy * mr) * sp - F[VZ]) * k;
     let x = F[CX] + vx * dt, y = F[CY] + vy * dt, z = F[CZ] + vz * dt;
     const rad = sqrt(x * x + z * z); if (rad > 150) { x *= 150 / rad; z *= 150 / rad; }
@@ -659,7 +659,7 @@ function frame(now) {
 const key = (e, v) => {
   switch (e.code) {
     case 'KeyW': kf = v; break; case 'KeyS': kb = v; break; case 'KeyA': kl = v; break; case 'KeyD': kr = v; break;
-    case 'KeyE': ku = v; break; case 'KeyQ': kd = v; break; case 'ShiftLeft': case 'ShiftRight': ks = v; break;
+    case 'Space': ksp = v; break; case 'ControlLeft': case 'ControlRight': kct = v; break; case 'KeyE': ku = v; break; case 'KeyQ': kd = v; break; case 'ShiftLeft': case 'ShiftRight': ks = v; break;
     default: if (v && !e.repeat) {
       if (e.code === 'KeyH') { hud = !hud; hTot = 0; hPer = 1e9; info.textContent = ''; }
       else if (e.code === 'KeyM') mute();
@@ -669,9 +669,9 @@ const key = (e, v) => {
   }
 };
 // behind the menu only the stats and mute keys work
-addEventListener('keydown', (e) => { if (menu && e.code !== 'KeyH' && e.code !== 'KeyM') return; sound(); key(e, 1); });
+addEventListener('keydown', (e) => { if (menu && e.code !== 'KeyH' && e.code !== 'KeyM') return; sound(); if (e.code === 'Space') e.preventDefault(); key(e, 1); });
 addEventListener('keyup', (e) => key(e, 0));
-const release = () => { kf = kb = kl = kr = ku = kd = ks = 0; tId = -1; tN = 0; };
+const release = () => { kf = kb = kl = kr = ku = kd = ksp = kct = ks = 0; tId = -1; tN = 0; };
 const capture = () => { sound(); const p = canvas.requestPointerLock({ unadjustedMovement: true }); if (p && p.catch) p.catch(() => canvas.requestPointerLock()).catch(() => 0); };
 canvas.addEventListener('click', capture);
 addEventListener('mousemove', (e) => { if (document.pointerLockElement === canvas) { mdx += e.movementX; mdy += e.movementY; } });

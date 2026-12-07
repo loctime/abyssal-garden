@@ -107,6 +107,7 @@ svg { width: 1.5em; height: 1.5em; fill: currentColor; }
 }
 
 #v { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, #0000 35%, #5dff6a33 70%, #2a8f2dbb 100%); mix-blend-mode: screen; }
+#v::after { content: 'POISONED · controls reversed'; position: absolute; left: 0; right: 0; bottom: 12%; text-align: center; font: 700 1.1em/1 system-ui, sans-serif; letter-spacing: .08em; color: #c6ffc9; text-shadow: 0 0 .6em #2aff3a, 0 1px 4px #000; }
 
 /* in the scene: a small menu button (hidden while the mouse is captured, Esc does the same) and the stats line */
 #o {
@@ -135,6 +136,7 @@ svg { width: 1.5em; height: 1.5em; fill: currentColor; }
         <p>
           <i><b>W</b><b>A</b><b>S</b><b>D</b></i>Swim
           <i><b>Q</b><b>E</b></i>Down / up
+          <i><b>Space</b><b>Ctrl</b></i>Up / down
           <i><b>Shift</b></i>Faster
           <i><b>1</b>–<b>6</b></i>Viewpoints
         </p>
