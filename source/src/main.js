@@ -540,6 +540,16 @@ const JELLY_SEE = 15, JELLY_LOSE = 26, JELLY_SPEED = 2.3, POISON_MAX = 14;
 const JL = [], vHaze = $('v');
 let poison = 0;
 const jrand = (a, b) => a + Math.random() * (b - a);
+// viewpoint 6 always has a group of five in front of it (the first five jellyfish); pressing 6 puts them back there
+function jellyShowcase() {
+  const [px, py, pz, tx, , tz] = POSES[5], dx = tx - px, dz = tz - pz, dl = hypot(dx, dz), fx = dx / dl, fz = dz / dl;
+  for (let i = 0; i < 5 && i < JL.length; i++) {
+    const j = JL[i], d = 9 + i * 3.2, lat = [-2.5, 3, -4, 1, 4][i];
+    j.x = px + fx * d - fz * lat; j.z = pz + fz * d + fx * lat; j.y = py + 1.5 + i * 0.8;
+    for (let k = 0; k < 40 && sdAt(j.x, j.y, j.z) > -2.5; k++) j.y += 0.5;
+    j.vx = j.vy = j.vz = 0; j.st = 0; j.lost = 4; j.blind = 0; j.hit = 0; j.al = 0; j.sz = 1.1 + i * 0.12;
+  }
+}
 function jellyInit() {
   for (let n = 0, tries = 0; n < NJ && tries < 4000; tries++) {
     const a = jrand(0, TAU), rd = jrand(16, 135), x = rd * cos(a), z = rd * sin(a), y = jrand(-40, -7);
@@ -547,6 +557,7 @@ function jellyInit() {
     JL.push({ x, y, z, vx: 0, vy: 0, vz: 0, dx: cos(a + 2), dz: sin(a + 2), wt: jrand(2, 6), st: 0, lost: 0, blind: 0, hit: 0, sz: jrand(0.9, 1.5), ph: jrand(0, 6.3), rate: jrand(2, 2.6), hue: Math.random(), al: 0 });
     n++;
   }
+  jellyShowcase();
 }
 function jellySee(j) { // clear water between the jellyfish and the camera?
   for (let k = 1; k < 5; k++) { const f = k / 5; if (sdAt(j.x + (F[CX] - j.x) * f, j.y + (F[CY] - j.y) * f, j.z + (F[CZ] - j.z) * f) > -0.3) return false; }
@@ -650,7 +661,7 @@ const key = (e, v) => {
       if (e.code === 'KeyH') { hud = !hud; hTot = 0; hPer = 1e9; info.textContent = ''; }
       else if (e.code === 'KeyM') mute();
       else if (e.code === 'Escape') ui(true);
-      else if (e.code >= 'Digit1' && e.code <= 'Digit6') lookAt(...POSES[e.code.charCodeAt(5) - 49]);
+      else if (e.code >= 'Digit1' && e.code <= 'Digit6') { const n = e.code.charCodeAt(5) - 49; lookAt(...POSES[n]); if (n === 5) jellyShowcase(); }
     }
   }
 };
