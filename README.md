@@ -2,6 +2,13 @@
 
 > Fork of [Abyssal Garden](https://github.com/Noniv/abyssal-garden) by Noniv (MIT). Adds venomous jellyfish that hunt you. Everything below describes the original base unless noted.
 
+## What's new in Deep Ocean
+
+- **Venomous jellyfish:** 70 glowing jellyfish drift through the world. They wake up when you come close, follow you slowly and lose you easily (distance, rocks in the way, or swimming fast). Their sting **reverses your swim controls** for a few seconds. Press `6` to jump to a spot with a group of them.
+- **Space / Ctrl** to swim up / down while moving.
+- **Lighter on the GPU:** 60 fps cap, 30 fps behind the menu, paused when the window is hidden.
+- Live at https://deepocean.controlapps.ar. Developer notes in [`CLAUDE.md`](CLAUDE.md).
+
 **A dreamy underwater world you can swim through, right in your browser.**
 
 Towering kelp forests, sunbeams pouring through a rippling surface, a sunken ship, manta rays gliding overhead.
@@ -39,7 +46,7 @@ Nothing to install, and it works offline. It needs a browser with **WebGPU**. If
 |---|---|
 | Look around | Move the mouse |
 | Swim | `W` `A` `S` `D` |
-| Up / down | `E` / `Q` |
+| Up / down | `Space` / `Ctrl` (or `E` / `Q`), combinable with `W` `A` `S` `D` |
 | Swim faster | Hold `Shift` |
 | Jump to a viewpoint | `1` to `6` (the spots in the screenshots) |
 | Menu | `Esc` releases the mouse and opens the menu with the list of controls; **Resume** takes you back |
